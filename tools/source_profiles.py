@@ -25,6 +25,7 @@ class SourceProfile:
     mods: tuple[tuple[str, str | None], ...]
     display_patch: InstructionPatch | None
     simulator_metal_patch: InstructionPatch | None
+    dsym_sha256: str | None = None
 
     @property
     def sdl_major(self) -> int:
@@ -73,4 +74,25 @@ SPACE_2124 = SourceProfile(
     simulator_metal_patch=None,
 )
 
-SOURCE_PROFILES = {profile.sha256: profile for profile in (BASE_2077, SPACE_2124)}
+SPACE_2128 = SourceProfile(
+    key="2.1.28-space-age",
+    version="2.1.28",
+    edition="space-age",
+    sha256="463cdebac3c10c3bba28bd1543c1c8f197f744e1bf611a965f5b57b26f638e92",
+    dsym_sha256="c479220a42046157fa20a8e0792cfce64ca5d8e4cc92bf36abc824bb0f8b7e5f",
+    sdl_version="3.4.18",
+    mods=(
+        ("base", "2.1.28"),
+        ("core", None),
+        ("space-age", "2.1.28"),
+        ("elevated-rails", "2.1.28"),
+        ("quality", "2.1.28"),
+        ("recycler", "2.1.28"),
+    ),
+    display_patch=None,
+    simulator_metal_patch=None,
+)
+
+SOURCE_PROFILES = {
+    profile.sha256: profile for profile in (BASE_2077, SPACE_2124, SPACE_2128)
+}

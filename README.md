@@ -2,28 +2,32 @@
 
 ## 日本語の準備手順
 
-Factorio 2.1.24のSteam版Space Ageを、iPad用アプリとしてビルドできます。
-2.0.77の通常版にも引き続き対応しています。
+Steam版のFactorio 2.1.28 Space AgeをiPad用にビルドできます。
+2.1.24のSpace Ageと2.0.77の通常版にも引き続き対応しています。
 [iPadで動かすための準備](docs/IPAD_SETUP.ja.md) に、生成したアプリの場所、
 インストール方法、検証結果、旧版へ戻す方法をまとめています。
 
 Steamで最新版とSpace Ageを取得したあと、`uv sync --locked` と
 `uv run python tools/setup.py --steam --preserve-source` を実行すると、検査したアプリを
-`build/source/factorio-2.1.24-space-age.app` に保存してビルド元に設定します。
-Steam側の更新後も、このコピーを使えます。対応する実行ファイルは
-`tools/source_profiles.py` でSHA-256と版ごとのデータを固定しています。
+`build/source/factorio-2.1.28-space-age.app` に保存してビルド元に設定します。
+Steam側の更新後も、このコピーを使えます。2.1.28では、実行ファイルと同梱の
+`factorio.dSYM` の両方を `tools/source_profiles.py` のSHA-256で照合します。
+アプリをコピーするときは、このファイルも残してください。
 
 Python環境の設定は `pyproject.toml` と `uv.lock` にあります。
 `uv run pytest` で入力の検査とコピーの保存処理をテストできます。
 Factorio本体と実機が必要な検証は、通常のテストには含みません。
 
-2026年11月13日にXcode 27.0とiOS SDK 27.0で、2.1.24の開発用署名まで完了しました。
-Mac版とシミュレーターで120回の更新後のチェックサムが一致し、5惑星の生成、
-品質、宇宙プラットフォームの検証用シナリオも通っています。DLCを無効にした構成も
-確認済みです。Python経由のテスト35件と変更したPythonファイルのruff・tyによる検査が
-通っています。
+2026年12月22日にXcode 27.0とiOS SDK 27.0で2.1.28をビルドし、開発用署名を検証しました。
+Mac版とシミュレーターで同じセーブを120回更新し、Space AgeとDLCを無効にした構成の
+両方でチェックサムが一致しました。5惑星の地形生成、品質、宇宙プラットフォームを
+確認するシナリオも通りました。pytestの44件とruff、tyの検査が通っています。
 
-13インチM5 iPad Pro、iPadOS 27.3では、Space Ageの画像読み込み中に5GiBの
+13インチM5 iPad Proに同じアプリIDで上書きし、端末上のバージョンが2.1.28に
+なったことを確認しました。セーブ222件のファイル名とサイズは更新前のバックアップと
+一致しました。2.1.28の実機での起動とセーブの読み込みは未確認です。
+
+2.1.24では、13インチM5 iPad ProのiPadOS 27.3で、Space Ageの画像読み込み中に5GiBの
 メモリ上限を超えて終了する問題を修正しました。Increased Memory Limitを署名に追加し、
 画像ごとに一時メモリを解放してImageIOのキャッシュも無効にしています。
 修正版を実機へ上書きし、約30秒で初期化が完了することをログで確認しました。
@@ -60,7 +64,7 @@ are not included. This is not an official client from Wube Software.
 | CMake | Available in Terminal; setup saves its path for Xcode |
 | iPad | iPadOS 26 or newer; graphics tested on an 11-inch iPad Pro M1, iPadOS 26.6.1 |
 | Signing | Your own Apple Account in Xcode, a development team, and a paired iPad |
-| Game | Factorio 2.0.77 base / build 84539, or 2.1.24 Space Age / build 87808; exact macOS Steam universal executables |
+| Game | Factorio 2.0.77 base (84539), 2.1.24 Space Age (87808) or 2.1.28 Space Age (88205) from Steam for macOS |
 
 Other iPads and newer SDKs have not automatically been verified. The original
 Metal renderer requires suitable BC texture support, among other capabilities.
@@ -100,8 +104,9 @@ brew install uv cmake
 ```
 
 The first build needs an internet connection to download PyYAML, SDL, and, if
-necessary, Apple signing profiles. SDL 2.30.9 for 2.0.77 or SDL 3.4.14 for 2.1.24
-is downloaded from the official SDL repository and checked against a pinned SHA-256 hash.
+necessary, Apple signing profiles. The build downloads SDL from its official
+repository and checks its SHA-256 hash. It uses SDL 2.30.9 for 2.0.77,
+SDL 3.4.14 for 2.1.24 and SDL 3.4.18 for 2.1.28.
 
 ## Select your own Factorio app
 
@@ -111,12 +116,14 @@ You need a complete installation of an analyzed macOS game version.
 |---|---|
 | 2.0.77 base | `00b014d78df07e05ab1cee853904c8f7b3814ca652c043461a9d49fbad46cdf6` |
 | 2.1.24 Space Age | `991c1182742f60cde97be2a412106670f73ba483fd1715a95e687b73c8b5250d` |
+| 2.1.28 Space Age | `463cdebac3c10c3bba28bd1543c1c8f197f744e1bf611a965f5b57b26f638e92` |
 
 The hash applies to `factorio.app/Contents/MacOS/factorio`, not the app directory
 or just its ARM64 slice. The version number alone is insufficient: other
 distributions or executables that have been re-signed may differ.
-A dSYM file is not required for this build; the necessary symbols are read from
-the verified executable.
+For 2.1.28, keep the matching `Contents/MacOS/factorio.dSYM` from Steam.
+Setup verifies the SHA-256 hash of its DWARF file before using its symbols.
+The two older builds contain the required symbols in their executables.
 
 For the standard Steam installation, run:
 
@@ -135,7 +142,7 @@ Setup checks the original hash, matching base-data version and tools, uses
 That file is excluded by `.gitignore`. See also
 [`local-config.example.json`](local-config.example.json).
 
-For 2.1.24, select the public Steam branch and enable the Space Age DLC.
+For 2.1.28, select the public Steam branch and enable the Space Age DLC.
 For the 2.0.77 baseline, select 2.0.77 in Betas and disable Space Age.
 Wait for the complete download. Setup preserves the selected executable and all
 edition-specific assets outside Steam's update directory. An unrecognized hash
@@ -201,18 +208,21 @@ Automatic crash-log uploading is disabled in the local build.
 
 After setup, device pairing, and configuring your Xcode account, replace the
 example values below with your own. The team ID must identify your signing team;
-the bundle ID must match your intended app.
+the bundle ID must match your intended app. Use the physical iPad's UDID from
+Xcode's Devices and Simulators window. A generic iOS destination can produce a
+valid profile that only includes a different device.
 
 ```sh
 export FACTORIO_TEAM_ID="YOUR_TEAM_ID"
 export FACTORIO_BUNDLE_ID="com.yourname.factorioipad"
+export FACTORIO_IPAD_UDID="YOUR_IPAD_UDID"
 
 xcodebuild \
   -project FactorioProbe.xcodeproj \
   -scheme FactorioProbe \
   -configuration Debug \
   -sdk iphoneos \
-  -destination 'generic/platform=iOS' \
+  -destination "platform=iOS,id=$FACTORIO_IPAD_UDID" \
   -derivedDataPath build/Xcode \
   DEVELOPMENT_TEAM="$FACTORIO_TEAM_ID" \
   PRODUCT_BUNDLE_IDENTIFIER="$FACTORIO_BUNDLE_ID" \
@@ -224,12 +234,13 @@ The installable product is generated at
 `build/iphoneos/FactorioProbe.app` is only ad hoc signed and cannot be installed
 directly on the iPad.
 
-Verify the signature, game binary sections, and identifier:
+Verify the signature, device registration, game binary sections and identifier.
 
 ```sh
 .venv/bin/python tools/verify.py \
   --signed-app build/Xcode/Build/Products/Debug-iphoneos/FactorioProbe.app \
-  --bundle-id "$FACTORIO_BUNDLE_ID"
+  --bundle-id "$FACTORIO_BUNDLE_ID" \
+  --device-udid "$FACTORIO_IPAD_UDID"
 ```
 
 List devices and enter your iPad's identifier:

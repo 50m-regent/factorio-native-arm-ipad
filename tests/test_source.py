@@ -8,8 +8,9 @@ from pathlib import Path
 
 import config
 import pytest
+from prepare_sdl import SDL_RELEASES, sdl_build_path
 from setup import preserve_source
-from source_profiles import BASE_2077
+from source_profiles import BASE_2077, SPACE_2124, SPACE_2128
 
 
 def make_app(path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -49,6 +50,51 @@ def test_source_requires_matching_assets(
     (app / "Contents/data/base/info.json").write_text('{"version":"2.1.24"}')
     with pytest.raises(ValueError, match="base assets differ"):
         config.validate_source(app)
+
+
+def test_space_age_requires_exact_debug_symbols(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only accept 2.1.28 with its own debug symbols and matching DLC."""
+    app = make_app(tmp_path / "latest.app", monkeypatch)
+    digest = config.validate_source(app)
+    symbols = app / config.DSYM_BINARY
+    fixture = b"matching symbols"
+    profile = replace(
+        SPACE_2128, sha256=digest, dsym_sha256=hashlib.sha256(fixture).hexdigest()
+    )
+    monkeypatch.setattr(config, "SOURCE_PROFILES", {digest: profile})
+    (app / "Contents/Info.plist").write_bytes(
+        plistlib.dumps({"CFBundleShortVersionString": "2.1.28"})
+    )
+    for name in ("base", "quality", "space-age", "elevated-rails", "recycler"):
+        metadata = app / f"Contents/data/{name}/info.json"
+        metadata.parent.mkdir(exist_ok=True)
+        metadata.write_text('{"version":"2.1.28"}')
+    with pytest.raises(ValueError, match="missing .*dSYM"):
+        config.validate_source(app)
+    symbols.parent.mkdir(parents=True)
+    symbols.write_bytes(b"other symbols")
+    with pytest.raises(ValueError, match="dSYM differs"):
+        config.validate_source(app)
+    symbols.write_bytes(fixture)
+    assert config.source_profile(app) == profile
+    (app / "Contents/data/quality/info.json").write_text('{"version":"2.1.24"}')
+    with pytest.raises(ValueError, match="quality assets differ"):
+        config.validate_source(app)
+
+
+def test_space_age_builds_use_separate_sdl_caches() -> None:
+    """Keep both SDL 3 releases buildable when switching sources and SDKs."""
+    assert config.SOURCE_PROFILES[SPACE_2128.sha256] == SPACE_2128
+    assert SPACE_2128.dsym_sha256 is not None
+    assert SDL_RELEASES[SPACE_2128.sdl_version].version == "3.4.18"
+    paths = {
+        sdl_build_path(profile, sdk)
+        for profile in (SPACE_2124, SPACE_2128)
+        for sdk in ("iphoneos", "iphonesimulator")
+    }
+    assert len(paths) == 4
 
 
 def test_source_requires_matching_plist(
