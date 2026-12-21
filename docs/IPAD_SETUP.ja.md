@@ -1,40 +1,49 @@
 # iPadで動かすための準備
 
-Factorio 2.1.24、build 87808のSteam版Space Ageを、iPad用アプリとしてビルドできます。2026年11月13日に、起動中のメモリ不足を修正したアプリをiPadへ上書きし、ゲームの初期化が完了することをログで確認しました。
+Steam版のFactorio 2.1.28 Space Age（build 88205）をiPad用にビルドできます。
 
 ## 準備済みのアプリを使う
 
-署名済みの更新版は `build/XcodeLatestCloudSave/Build/Products/Debug-iphoneos/FactorioProbe.app` にあります。Bundle Identifierは `org.lenhirata.factorioipad` です。署名の有効期限は2026年11月30日18時01分です。時刻は日本時間です。
+署名済みの2.1.28は `build/Xcode2128/Build/Products/Debug-iphoneos/FactorioProbe.app` にあります。Bundle Identifierは `org.lenhirata.factorioipad` です。開発用プロファイルの有効期限は日本時間の2026年12月29日1時44分です。
 
-2026年11月25日にセーブをMacへバックアップし、同じアプリIDで更新版をiPadに上書きしました。今後更新するときは、iPadのロックを解除し、ゲームを保存して終了してから、リポジトリのフォルダで次のコマンドを実行します。
+更新前にゲームを保存して終了し、[READMEの手順](../README.md#saves-updates-and-renewing-signing)でセーブをMacにコピーします。iPadのロックを解除し、リポジトリのフォルダで次のコマンドを実行します。
 
 ```sh
 xcrun devicectl device install app --device 'LenのiPad' \
-  build/XcodeLatestCloudSave/Build/Products/Debug-iphoneos/FactorioProbe.app
+  build/Xcode2128/Build/Products/Debug-iphoneos/FactorioProbe.app
 xcrun devicectl device process launch --device 'LenのiPad' org.lenhirata.factorioipad
 ```
 
 起動後にSteamを利用できないという案内が出た場合は、画面の案内に従って閉じます。Space Ageの有効状態は、ゲーム内のMOD設定で確認してください。通常版として遊ぶ場合は、同じ実行ファイルでSpace AgeなどのDLCを無効にできます。
 
-署名の期限が切れた場合は、自分のTeamでビルドし直します。Xcodeで `FactorioProbe.xcodeproj` を開き、Signing & Capabilitiesで自分のTeamを選んでください。既存アプリを更新する場合は、Bundle Identifierを `org.lenhirata.factorioipad` にそろえます。
+署名の期限が切れた場合は、Xcodeで `FactorioProbe.xcodeproj` を開き、Signing & Capabilitiesで自分のTeamを選びます。既存アプリのBundle Identifierを維持し、実行先に対象のiPadを指定してビルドし直します。
+
+別の端末だけがプロファイルに登録されていると、署名が有効でもインストール時に `0xe8008012` が出ます。[ターミナルでビルドする手順](../README.md#alternative-build-and-install-from-terminal)では、Xcodeに表示されるiPadのUDIDを `tools/verify.py --device-udid` に渡して、転送前に登録を確認します。
 
 ## 確認できた範囲
+
+2026年12月22日に13インチM5 iPad Proを2.1.24から2.1.28へ更新しました。
+更新前にMacへコピーしたセーブ222件はすべてZIPの整合性検査を通り、
+更新後のiPadにあるファイルと名前、サイズが一致しました。
+画面がロックされていたため、実機での起動とセーブの読み込みは未確認です。
 
 Mac版と移植版に同じセーブを読み込ませ、120回の更新後のチェックサムを比較しました。
 
 | 実行する構成 | Mac版とシミュレーターのチェックサム |
 |---|---|
+| 2.1.28でSpace AgeなどのDLCを有効化 | `4128496264` で一致 |
+| 2.1.28でDLCを無効化して通常版として実行 | `1144399146` で一致 |
 | 2.1.24でSpace AgeなどのDLCを有効化 | `3668795911` で一致 |
 | 2.1.24でDLCを無効化して通常版として実行 | `4181102737` で一致 |
 | 旧版2.0.77の通常版 | `2892897386` で一致 |
 
-2.1.24の通常版の検証には、Space Ageの実行ファイルでDLCを無効にした構成を使いました。
+2.1.28と2.1.24の通常版の検証では、Space Ageの実行ファイルでDLCを無効にしました。
 
 Space Ageの検証用シナリオは、Mac版と移植版の両方で通りました。Nauvis、Vulcanus、Fulgora、Gleba、Aquiloの地形を生成し、DLC固有の設備の定義、レジェンダリー品質の設備の作成、宇宙プラットフォームとハブの作成を確認しています。その状態で120回の更新も行いました。
 
 iPad用アプリでは、29個の実行ファイルとライブラリ、1,269箇所のSDL呼び出しの転送、Space Age・Elevated Rails・Quality・Recyclerを含むデータ、開発用署名を検証しました。記録されていないセクションの変更はありません。
 
-実機では、画像読み込み、テクスチャの転送を通過し、起動から29.6秒で `Factorio initialised` に到達しました。Steamを利用できないという案内の表示も、利用者が確認しました。画面撮影の自動テストは、iPad側の自動操作モードの有効化待ちで失敗しました。メニュー画面の確認は残っています。2.1.24での音声、タッチ操作、大規模な工場、長時間の動作は未検証です。
+2.1.24では、起動から29.6秒で `Factorio initialised` に到達しました。Steamを利用できないという案内の表示も、利用者が確認しました。
 
 ## 起動中に終了していた原因と修正
 
@@ -116,7 +125,7 @@ uv sync --locked
 uv run python tools/setup.py --steam --preserve-source
 ```
 
-`--steam` は、保存済みの旧版が設定されていてもSteam側のアプリを読みます。セットアップは実行ファイルのSHA-256、アプリのバージョン、各DLCのデータを検査し、`build/source/factorio-2.1.24-space-age.app` に保存します。以後のビルドでは、このコピーを使います。Steamの更新では、このコピーは変更されません。
+`--steam` は、保存済みの旧版が設定されていてもSteam側のアプリを読みます。2.1.28では実行ファイルと `factorio.dSYM` 内のデバッグ情報のSHA-256、アプリのバージョン、各DLCのデータを検査し、`build/source/factorio-2.1.28-space-age.app` に保存します。以後のビルドでは、Steamを更新してもこのコピーを使えます。
 
 設定はGitの管理対象外の `.local-config.json` に記録されます。`FACTORIO_APP` を設定している場合は、その値が設定ファイルより優先されます。未解析の実行ファイルは、同じバージョン番号でも受け付けません。対応する実行ファイルの一覧は `tools/source_profiles.py` にあります。
 
@@ -134,7 +143,7 @@ uv run python tools/verify.py --sdk iphoneos
 
 `build/iphoneos/FactorioProbe.app` は開発用の署名を付ける前の出力です。iPadへインストールするには、Xcodeから自分のTeamで署名した製品を使います。
 
-2.0.77にはSDL 2.30.9、2.1.24にはSDL 3.4.14を使います。SDLは公式リポジトリから取得し、固定したSHA-256を検査します。ゲームのバージョンを切り替えると、ビルド先のデータも入れ替わります。
+2.0.77にはSDL 2.30.9、2.1.24にはSDL 3.4.14、2.1.28にはSDL 3.4.18を使います。SDLは公式リポジトリから取得し、固定したSHA-256を検査します。ゲームのバージョンを切り替えると、ビルド先のデータも入れ替わります。
 
 ## 処理を再検証する
 
@@ -154,6 +163,12 @@ uv run python tools/check_simulation.py --mode base --simulator booted
 
 ## 旧版へ戻す
 
+2.1.24のSpace Ageへ戻す場合は、保存済みのアプリをビルド元に指定してから再ビルドします。更新前のセーブは別に保管してください。
+
+```sh
+uv run python tools/setup.py --app build/source/factorio-2.1.24-space-age.app
+```
+
 前の作業で用意した2.0.77の通常版は `build/source/factorio-2.0.77.app` に残っています。署名済みの旧版アプリも `build/preserved/2.0.77-base/FactorioProbe.app` に退避しています。
 
 ビルド元を旧版に戻す場合は、次を実行します。
@@ -172,6 +187,8 @@ uv run ruff check tools/source_profiles.py tools/config.py tools/setup.py tools/
 uv run ty check tools/source_profiles.py tools/config.py tools/setup.py tools/audit.py tools/macho.py tools/entrypoint.py tools/build_probe.py tools/prepare_sdl.py tools/verify.py tools/bundle_assets.py tools/check_simulation.py tools/run_probe.py tests/test_*.py
 ```
 
-テスト41件が通っています。対応していない実行ファイルや不完全なデータの拒否、保存したコピーの独立性、データの入れ替え、SDKの読み取り、パッチ前後の命令、データ領域の拡張、検証ログの判定、署名情報の読み取りを確認します。macOSではObjective-Cの画像処理とセーブ同期のテストもコンパイルして実行します。ゲーム本体や実際のiCloud転送はテストに含めません。
+テスト44件が通っています。2.1.28の対応に合わせて、デバッグ情報の欠落や取り違え、SDLのバージョンごとのビルド先、開発用プロファイルへのiPadの登録を検査するテストを追加しました。
+
+ほかに、実行ファイルとデータの照合、コピーの保存、データの入れ替え、SDKの読み取り、パッチ前後の命令、データ領域の拡張、検証ログの判定、署名情報の読み取りを確認します。macOSではObjective-Cの画像処理とセーブ同期のテストもコンパイルして実行します。ゲーム本体や実際のiCloud転送はテストに含めません。
 
 Objective-Cには、以前から使っているAPIの非推奨警告が2件残っています。

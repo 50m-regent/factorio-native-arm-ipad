@@ -13,7 +13,16 @@ from verify import (
     benchmark_checksum,
     parse_signature_entitlements,
     verify_assets,
+    verify_device,
 )
+
+
+def test_development_profile_must_include_target_ipad() -> None:
+    """Catch a valid signature provisioned for a phone but not the intended iPad."""
+    verify_device({"ProvisionedDevices": ["phone", "tablet"]}, "tablet")
+    for devices in (["phone"], [], None, "tablet"):
+        with pytest.raises(RuntimeError, match="does not include this iPad"):
+            verify_device({"ProvisionedDevices": devices}, "tablet")
 
 
 def test_requires_a_complete_single_benchmark() -> None:

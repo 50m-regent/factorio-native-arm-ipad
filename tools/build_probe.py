@@ -13,19 +13,19 @@ from audit import sdk_path
 from bundle_assets import sync_assets
 from config import DEFAULT_APP, DEFAULT_BUNDLE_ID, ROOT, source_profile
 from entrypoint import inject_entry
-from macho import MachO
+from macho import MachO, Symbol
 from prepare_sdl import SDL_RELEASES, sdl_build_path
 from source_profiles import SourceProfile
 
 logger = logging.getLogger(__name__)
 
 
-def defined_objc_classes(path: Path) -> set[str]:
+def defined_objc_classes(symbols: list[Symbol]) -> set[str]:
     """Read class definitions that may collide between static and adapted SDL."""
     prefix = "_OBJC_CLASS_$_"
     return {
         symbol["name"][len(prefix) :]
-        for symbol in MachO(path).symbols()
+        for symbol in symbols
         if symbol["name"].startswith(prefix) and "library" not in symbol
     }
 
@@ -50,7 +50,7 @@ def rename_objc_classes(path: Path, replacements: dict[str, str]) -> None:
 
 
 def build_shim(
-    app: Path, source: Path, profile: SourceProfile, uikit: bool, sdk: str
+    app: Path, definitions: list[Symbol], profile: SourceProfile, uikit: bool, sdk: str
 ) -> dict[str, str]:
     """Compile platform fallbacks and facades while preserving original library ordinals."""
     audit = json.loads((ROOT / f"reports/audit-{sdk}.json").read_text())
@@ -181,7 +181,9 @@ def build_shim(
             ],
             check=True,
         )
-        collisions = defined_objc_classes(source) & defined_objc_classes(sdl)
+        collisions = defined_objc_classes(definitions) & defined_objc_classes(
+            MachO(sdl).symbols()
+        )
         if any(not name.startswith("SDL") for name in collisions):
             raise ValueError(f"Unexpected Objective-C class collisions: {collisions}")
         rename_objc_classes(sdl, {name: "FPI" + name[3:] for name in collisions})
@@ -195,7 +197,7 @@ def build_shim(
         if ".framework/" in item["mobile"] and item["sdk_has_exports"]:
             command += ["-Wl,-reexport_framework," + Path(item["mobile"]).name]
     subprocess.run(command, check=True)
-    if "NSColor" in defined_objc_classes(library):
+    if "NSColor" in defined_objc_classes(MachO(library).symbols()):
         rename_objc_classes(library, {"NSColor": "FPColor"})
     subprocess.run(["codesign", "--force", "--sign", "-", str(library)], check=True)
     # Separate facades preserve the original dyld library ordinals.
@@ -271,8 +273,6 @@ def main() -> None:
     if args.simulator_metal and args.sdk != "iphonesimulator":
         parser.error("--simulator-metal is forbidden in device builds")
     profile = source_profile(args.app)
-    if args.shim or args.uikit:
-        generate_audit(args.app, args.sdk)
     (ROOT / "reports").mkdir(exist_ok=True)
     app = ROOT / (
         "build/FactorioProbe.app"
@@ -286,7 +286,8 @@ def main() -> None:
 
     replacements = {library: mobile_path(library) for library in macho.libraries}
     if args.shim or args.uikit:
-        replacements.update(build_shim(app, binary, profile, args.uikit, args.sdk))
+        definitions = generate_audit(args.app, args.sdk)
+        replacements.update(build_shim(app, definitions, profile, args.uikit, args.sdk))
     macho.retarget(
         app / "FactorioProbe", 7 if args.sdk == "iphonesimulator" else 2, replacements
     )
@@ -296,6 +297,7 @@ def main() -> None:
             app / f"Frameworks/libSDL{profile.sdl_major}.dylib",
             args.simulator_metal,
             profile,
+            definitions,
         )
         (ROOT / f"reports/entrypoint-patch-{args.sdk}.json").write_text(
             json.dumps(entry, indent=2) + "\n"

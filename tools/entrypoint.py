@@ -7,8 +7,8 @@ This is intentionally limited to the audited classic dyld-info Mach-O layout.
 import struct
 from pathlib import Path
 
-from macho import MachO
-from source_profiles import BASE_2077, InstructionPatch, SourceProfile
+from macho import MachO, Symbol
+from source_profiles import InstructionPatch, SourceProfile
 
 
 def apply_instruction_patch(
@@ -114,9 +114,10 @@ def bind_end(stream: bytes | bytearray) -> int:
 
 def inject_entry(
     path: Path,
-    sdl_path: Path | None = None,
-    simulator_metal: bool = False,
-    profile: SourceProfile = BASE_2077,
+    sdl_path: Path | None,
+    simulator_metal: bool,
+    profile: SourceProfile,
+    definitions: list[Symbol],
 ) -> dict[str, object]:
     """Inject static SDL redirects and only the selected build's audited patches."""
     m = MachO(path)
@@ -144,15 +145,19 @@ def inject_entry(
             for s in MachO(sdl_path).symbols()
             if s["type"] & 1 and "library" not in s
         }
-        for s in m.symbols():
+        text_section = next(s for s in m.sections if s["name"] == "__text")
+        start = text_section["address"]
+        for s in definitions:
             if (
                 s["name"].startswith("_SDL_")
                 and s["name"] in exports
                 and "library" not in s
             ):
-                section = m.sections[s["section"] - 1]
-                if section["name"] == "__text":
-                    redirects.append(s)
+                if not start <= s["address"] <= start + text_section["size"] - 4:
+                    raise ValueError(f"SDL target outside executable code: {s['name']}")
+                redirects.append(s)
+        if not redirects:
+            raise ValueError("No SDL entry points found in the selected symbols")
     stride = 12 if profile.sdl_major == 3 else 16
     stub = (first - stride * (1 + len(redirects))) & ~15
     assert stub >= 32 + struct.unpack_from("<I", data, 20)[0]

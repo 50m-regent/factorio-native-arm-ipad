@@ -4,7 +4,7 @@
 
 Factorio本体とゲームデータは、このリポジトリに含めません。ビルドには利用者が所有するmacOS版のインストールを使い、生成物はローカルの `build/` に置きます。データをコピーするときは、元のライセンスファイルも保持します。生成したアプリ、ゲームのアーカイブ、署名証明書、プロファイルはGitの管理対象外です。
 
-2.0.77にはSDL 2.30.9、2.1.24にはSDL 3.4.14を使います。どちらも[SDLの公式リポジトリ](https://github.com/libsdl-org/SDL)から取得し、`tools/prepare_sdl.py` で固定したSHA-256を確認します。SDLはzlibライセンスで配布されています。取得したソースに含まれる `LICENSE.txt` は、`build/vendor/SDL-release-<version>/` に保持します。ビルド時には、リポジトリ内の入力アダプターをSDLの共有ライブラリのターゲットへ追加します。
+2.0.77にはSDL 2.30.9、2.1.24にはSDL 3.4.14、2.1.28にはSDL 3.4.18を使います。いずれも[SDLの公式リポジトリ](https://github.com/libsdl-org/SDL)から取得し、`tools/prepare_sdl.py` で固定したSHA-256を確認します。SDLはzlibライセンスで配布されています。取得したソースに含まれる `LICENSE.txt` は、`build/vendor/SDL-release-<version>/` に保持します。ビルド時には、リポジトリ内の入力アダプターをSDLの共有ライブラリのターゲットへ追加します。
 
 Python、PyYAML、CMake、AppleのSDKはローカルで使用し、このリポジトリには同梱しません。それぞれのライセンス条件が適用されます。
 

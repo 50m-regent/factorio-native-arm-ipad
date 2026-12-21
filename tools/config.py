@@ -21,6 +21,7 @@ DEFAULT_APP = Path(
 CMAKE = os.environ.get("FACTORIO_CMAKE") or SETTINGS.get("cmake") or "cmake"
 DEFAULT_BUNDLE_ID = "local.factorio.loaderprobe"
 SUPPORTED_SHA256 = BASE_2077.sha256
+DSYM_BINARY = Path("Contents/MacOS/factorio.dSYM/Contents/Resources/DWARF/factorio")
 
 
 def source_profile(app: Path) -> SourceProfile:
@@ -41,6 +42,13 @@ def source_profile(app: Path) -> SourceProfile:
             "For the baseline in Steam: Factorio > Properties > Betas > 2.0.77; disable Space Age DLC.\n"
             "Wait for the download to finish. See docs/IPAD_SETUP.ja.md."
         )
+    if profile.dsym_sha256 is not None:
+        symbols = app / DSYM_BINARY
+        if not symbols.is_file():
+            raise ValueError(f"Incomplete Factorio app: missing {DSYM_BINARY}")
+        with symbols.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != profile.dsym_sha256:
+                raise ValueError(f"Factorio dSYM differs from {profile.key}")
     metadata = app / "Contents/Info.plist"
     if not metadata.is_file():
         raise ValueError("Incomplete Factorio app: missing Contents/Info.plist")

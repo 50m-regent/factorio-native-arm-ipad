@@ -26,6 +26,12 @@ class SDLRelease:
 
 
 SDL_RELEASES = {
+    "3.4.18": SDLRelease(
+        "3.4.18",
+        "c4b08b950bd29d83caae0ab8d884298d27046a9d30700fb42841c50992665c90",
+        "SDL3-shared",
+        "libSDL3.0.dylib",
+    ),
     "3.4.14": SDLRelease(
         "3.4.14",
         "9d57b178fb297e121ef2605275937b7afaa7cd24d99ce1f95953e69e7a2535d6",
@@ -42,10 +48,9 @@ SDL_RELEASES = {
 
 
 def sdl_build_path(profile: SourceProfile, sdk: str) -> Path:
-    """Keep SDL 2 and SDL 3 outputs separate for both Apple platforms."""
+    """Give each SDL release its own CMake source and platform cache."""
     platform = "simulator" if sdk == "iphonesimulator" else "iphoneos"
-    prefix = "sdl" if profile.sdl_major == 2 else f"sdl{profile.sdl_major}"
-    return ROOT / "build" / f"{prefix}-{platform}"
+    return ROOT / "build" / f"sdl-{profile.sdl_version}-{platform}"
 
 
 def prepare_sdl(profile: SourceProfile, sdk: str) -> Path:

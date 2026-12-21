@@ -26,6 +26,15 @@ def require(condition: object, message: str) -> None:
         raise RuntimeError(message)
 
 
+def verify_device(profile: dict[str, object], udid: str) -> None:
+    """Reject a development profile that only covers other devices."""
+    devices = profile.get("ProvisionedDevices")
+    require(
+        isinstance(devices, list) and udid in devices,
+        "Provisioning profile does not include this iPad. Rebuild for its Xcode UDID.",
+    )
+
+
 def parse_signature_entitlements(signature: bytes | bytearray) -> dict[str, object]:
     """Read the signed XML entitlement slot without relying on display-tool formatting."""
     require(len(signature) >= 12, "Truncated code signature")
@@ -115,6 +124,7 @@ def main() -> None:
     )
     parser.add_argument("--signed-app", type=Path, help="Also check this Xcode product")
     parser.add_argument("--bundle-id", help="Expected identifier of --signed-app")
+    parser.add_argument("--device-udid", help="Xcode UDID required in the signed profile")
     parser.add_argument(
         "--benchmark-log",
         type=Path,
@@ -126,6 +136,8 @@ def main() -> None:
         help="Native Mac benchmark of the same save, game version, and mods",
     )
     args = parser.parse_args()
+    if args.device_udid is not None and not args.signed_app:
+        parser.error("--device-udid requires --signed-app")
     profile = source_profile(args.app)
     source = MachO(args.app / "Contents/MacOS/factorio")
     sdk = args.sdk
@@ -333,6 +345,8 @@ def main() -> None:
                 ]
             )
         )
+        if args.device_udid is not None:
+            verify_device(profile_data, args.device_udid)
         require(
             profile_data.get("Entitlements", {}).get(MEMORY_LIMIT_ENTITLEMENT) is True,
             "Provisioning profile does not allow Increased Memory Limit",
@@ -349,6 +363,7 @@ def main() -> None:
             "path": str(signed_app),
             "bundle_id": identifier,
             "increased_memory_limit": True,
+            "device_verified": args.device_udid is not None,
         }
     (ROOT / "reports/verification.json").write_text(json.dumps(report, indent=2) + "\n")
     logger.info("%s", json.dumps(report, indent=2))

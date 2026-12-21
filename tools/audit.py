@@ -1,7 +1,7 @@
 """Reproducible, read-only binary and iOS SDK import inventory."""
 import argparse
-import hashlib
 import json
+import logging
 import plistlib
 import re
 import subprocess
@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TypedDict
 
 import yaml
-from config import DEFAULT_APP, ROOT, validate_source
+from config import DEFAULT_APP, DSYM_BINARY, ROOT, source_profile
 from macho import MachO, Symbol
 
 
@@ -76,13 +76,16 @@ def sdk_exports(sdk: Path, install_name: str, seen: set[str] | None = None) -> s
                 result.update(sdk_exports(sdk, library, seen))
     return result
 
-def audit(app: Path, sdk_name: str) -> None:
-    """Write import and entrypoint reports from the validated game and local SDK."""
-    validate_source(app)
+def audit(app: Path, sdk_name: str) -> list[Symbol]:
+    """Audit executable imports and return definitions from the pinned symbol file."""
+    profile = source_profile(app)
     binary = app / 'Contents/MacOS/factorio'
     macho = MachO(binary)
     symbols = macho.symbols()
     imports = [s for s in symbols if 'library' in s]
+    if profile.dsym_sha256 is not None:
+        symbols = MachO(app / DSYM_BINARY).symbols()
+    definitions = [s for s in symbols if 'library' not in s]
     sdk = sdk_path(sdk_name)
     libraries: list[LibraryAudit] = []
     for library in macho.libraries:
@@ -93,17 +96,17 @@ def audit(app: Path, sdk_name: str) -> None:
         libraries.append({'original': library, 'mobile': destination, 'sdk_has_exports': bool(exports),
                               'import_count': len(required), 'missing': missing})
     info = plistlib.loads((app/'Contents/Info.plist').read_bytes())
-    result = {'source': str(binary), 'sha256': hashlib.sha256(binary.read_bytes()).hexdigest(),
+    result = {'source': str(binary), 'sha256': profile.sha256, 'dsym_sha256': profile.dsym_sha256,
                   'version': info['CFBundleShortVersionString'], 'sdk': str(sdk),
-                  'defined_symbols': len(symbols)-len(imports), 'imports': len(imports), 'libraries': libraries,
+                  'defined_symbols': len(definitions), 'imports': len(imports), 'libraries': libraries,
                   'sections': macho.sections,
-                  'entrypoints': [s for s in symbols if s['name'] in ('_main','_SDL_Init','_SDL_CreateWindow','_SDL_GetVersion','_lua_version')]}
+                  'entrypoints': [s for s in definitions if s['name'] in ('_main','_SDL_Init','_SDL_CreateWindow','_SDL_GetVersion','_lua_version')]}
     out = ROOT/'reports'
     out.mkdir(exist_ok=True)
     (out/f'audit-{sdk_name}.json').write_text(json.dumps(result, indent=2)+'\n')
     raw = out/'raw'
     raw.mkdir(exist_ok=True)
-    (raw/'symbols.json').write_text(json.dumps(symbols))
+    (raw/f'symbols-{sdk_name}.json').write_text(json.dumps(definitions + imports))
     lines = [f'# Factorio {result["version"]}: ARM64 import audit', '',
              f'Source SHA-256: `{result["sha256"]}`', '',
              f'{result["defined_symbols"]:,} defined symbols; {len(imports)} imported symbols.', '',
@@ -112,9 +115,11 @@ def audit(app: Path, sdk_name: str) -> None:
     for lib in libraries:
         lines.append(f'| {Path(lib["original"]).name} | {lib["import_count"]} | {len(lib["missing"])} |')
     (out/f'audit-{sdk_name}.md').write_text('\n'.join(lines)+'\n')
-    print('\n'.join(lines))
+    logging.getLogger(__name__).info('%s', '\n'.join(lines))
+    return definitions
 
 if __name__ == '__main__':
+    logging.basicConfig(level=logging.INFO, format='%(message)s')
     parser = argparse.ArgumentParser()
     parser.add_argument('--app', type=Path, default=DEFAULT_APP)
     parser.add_argument('--sdk', choices=['iphoneos','iphonesimulator'], default='iphoneos')
